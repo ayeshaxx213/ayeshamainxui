@@ -13,11 +13,8 @@ const {
 
 const { createServer } = require("../server/hwid-server");
 
-console.log("================================");
 console.log("Starting Ayesha Main...");
-console.log("================================");
 
-// Discord client
 const client = new Client({
   intents: [GatewayIntentBits.Guilds]
 });
@@ -25,13 +22,10 @@ const client = new Client({
 client.commands = new Collection();
 
 // Load commands
-const commandsPath = path.join(__dirname, "commands");
-
 try {
-  const commandFiles = fs.readdirSync(commandsPath)
-    .filter(file => file.endsWith(".js"));
+  const commandsPath = path.join(__dirname, "commands");
 
-  for (const file of commandFiles) {
+  for (const file of fs.readdirSync(commandsPath).filter(f => f.endsWith(".js"))) {
     const command = require(path.join(commandsPath, file));
 
     if (!command.data || !command.execute) {
@@ -43,18 +37,16 @@ try {
     console.log(`Loaded command: ${command.data.name}`);
   }
 
-  console.log(`Total commands loaded: ${client.commands.size}`);
+  console.log(`Commands loaded: ${client.commands.size}`);
 } catch (error) {
-  console.error("COMMAND LOADING ERROR:", error);
+  console.error("COMMAND ERROR:", error);
   process.exit(1);
 }
 
 // Load events
-const eventsPath = path.join(__dirname, "events");
-
 try {
-  const eventFiles = fs.readdirSync(eventsPath)
-    .filter(file => file.endsWith(".js"));
+  const eventsPath = path.join(__dirname, "events");
+  const eventFiles = fs.readdirSync(eventsPath).filter(f => f.endsWith(".js"));
 
   for (const file of eventFiles) {
     const event = require(path.join(eventsPath, file));
@@ -64,30 +56,26 @@ try {
       continue;
     }
 
+    const handler = (...args) => {
+      Promise.resolve(event.execute(...args)).catch(error => {
+        console.error(`EVENT ERROR (${event.name}):`, error);
+      });
+    };
+
     if (event.once) {
-      client.once(event.name, (...args) => {
-        Promise.resolve(event.execute(...args)).catch(error => {
-          console.error(`EVENT ERROR (${event.name}):`, error);
-        });
-      });
+      client.once(event.name, handler);
     } else {
-      client.on(event.name, (...args) => {
-        Promise.resolve(event.execute(...args)).catch(error => {
-          console.error(`EVENT ERROR (${event.name}):`, error);
-        });
-      });
+      client.on(event.name, handler);
     }
 
     console.log(`Loaded event: ${event.name}`);
   }
-
-  console.log(`Total event files loaded: ${eventFiles.length}`);
 } catch (error) {
   console.error("EVENT LOADING ERROR:", error);
   process.exit(1);
 }
 
-// Ready confirmation
+// Discord ready
 client.once(Events.ClientReady, readyClient => {
   console.log("================================");
   console.log("DISCORD BOT IS ONLINE!");
@@ -98,28 +86,27 @@ client.once(Events.ClientReady, readyClient => {
 });
 
 // Gateway diagnostics
-client.on("shardConnecting", shardId => {
-  console.log(`SHARD ${shardId}: CONNECTING`);
+client.on("shardConnecting", id => {
+  console.log(`SHARD ${id}: CONNECTING`);
 });
 
-client.on("shardReady", shardId => {
-  console.log(`SHARD ${shardId}: READY`);
+client.on("shardReady", id => {
+  console.log(`SHARD ${id}: READY`);
 });
 
-client.on("shardDisconnect", (event, shardId) => {
-  console.error(
-    `SHARD ${shardId}: DISCONNECTED`,
-    `Code: ${event.code}`,
-    `Reason: ${event.reason || "No reason provided"}`
-  );
+client.on("shardDisconnect", (event, id) => {
+  console.error(`SHARD ${id}: DISCONNECTED`, {
+    code: event.code,
+    reason: event.reason
+  });
 });
 
-client.on("shardReconnecting", shardId => {
-  console.log(`SHARD ${shardId}: RECONNECTING`);
+client.on("shardReconnecting", id => {
+  console.log(`SHARD ${id}: RECONNECTING`);
 });
 
-client.on("shardError", (error, shardId) => {
-  console.error(`SHARD ${shardId} ERROR:`, error);
+client.on("shardError", (error, id) => {
+  console.error(`SHARD ${id} ERROR:`, error);
 });
 
 client.on(Events.Error, error => {
@@ -130,7 +117,7 @@ client.on(Events.Warn, warning => {
   console.warn("DISCORD WARNING:", warning);
 });
 
-// Process errors
+// Process diagnostics
 process.on("unhandledRejection", error => {
   console.error("UNHANDLED REJECTION:", error);
 });
@@ -153,32 +140,45 @@ try {
   process.exit(1);
 }
 
-// Validate Discord token
+// Validate token
 const token = process.env.DISCORD_TOKEN;
 
 if (!token || !token.trim()) {
-  console.error("ERROR: DISCORD_TOKEN is missing or empty!");
+  console.error("DISCORD_TOKEN is missing or empty!");
   process.exit(1);
 }
 
+// Start Discord login
 console.log("Discord token found.");
-console.log("Attempting Discord Gateway connection...");
+console.log("Starting Discord Gateway login...");
 
-// Login
+let loginFinished = false;
+
+const loginTimeout = setTimeout(() => {
+  if (!loginFinished) {
+    console.error("DISCORD LOGIN TIMEOUT: Login has not completed after 30 seconds.");
+    console.error("Check the token, outbound network connectivity, and Discord Gateway availability.");
+  }
+}, 30000);
+
 client.login(token.trim())
   .then(() => {
-    console.log("Discord login request accepted.");
+    loginFinished = true;
+    clearTimeout(loginTimeout);
+    console.log("Discord login promise resolved.");
   })
   .catch(error => {
+    loginFinished = true;
+    clearTimeout(loginTimeout);
     console.error("DISCORD LOGIN FAILED:", error);
-    process.exit(1);
   });
 
-// Connection status after 20 seconds
+// Final status check
 setTimeout(() => {
   console.log("================================");
-  console.log("DISCORD CONNECTION STATUS");
+  console.log("DISCORD CONNECTION DIAGNOSTIC");
   console.log("WebSocket status:", client.ws.status);
   console.log("Bot ready:", client.isReady());
+  console.log("Login promise resolved:", loginFinished);
   console.log("================================");
-}, 20000);
+}, 35000);
