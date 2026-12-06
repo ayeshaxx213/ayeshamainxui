@@ -29,4 +29,17 @@ const app = createServer();
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => console.log(`HTTP server running on port ${PORT}`));
 
-client.login(process.env.DISCORD_TOKEN);
+if (!process.env.DISCORD_TOKEN) {
+  console.error("ERROR: DISCORD_TOKEN is missing!");
+  process.exit(1);
+}
+
+client.login(process.env.DISCORD_TOKEN)
+  .then(() => console.log("Discord login started successfully"))
+  .catch((error) => {
+    console.error("DISCORD LOGIN FAILED:", error);
+  });
+
+client.on("error", (error) => {
+  console.error("DISCORD CLIENT ERROR:", error);
+});
