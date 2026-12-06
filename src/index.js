@@ -3,6 +3,7 @@ require("dotenv").config();
 
 const fs = require("fs");
 const path = require("path");
+
 const {
     Client,
     Collection,
@@ -10,17 +11,14 @@ const {
     Events
 } = require("discord.js");
 
-const createHwidServer = require("../server/hwid-server");
+const { createServer } = require("../server/hwid-server");
 
 console.log("================================");
 console.log("AYESHA MAIN STARTING");
 console.log("================================");
 
 const client = new Client({
-    intents: [
-        GatewayIntentBits.Guilds
-    ],
-    failIfNotExists: false
+    intents: [GatewayIntentBits.Guilds]
 });
 
 client.commands = new Collection();
@@ -34,8 +32,7 @@ if (fs.existsSync(commandsPath)) {
 
     for (const file of commandFiles) {
         try {
-            const filePath = path.join(commandsPath, file);
-            const command = require(filePath);
+            const command = require(path.join(commandsPath, file));
 
             if (!command.data || typeof command.execute !== "function") {
                 console.error(`[COMMAND] Invalid command: ${file}`);
@@ -45,7 +42,7 @@ if (fs.existsSync(commandsPath)) {
             client.commands.set(command.data.name, command);
             console.log(`[COMMAND] Loaded: ${command.data.name}`);
         } catch (error) {
-            console.error(`[COMMAND] Failed: ${file}`, error.message);
+            console.error(`[COMMAND] Failed: ${file}`, error);
         }
     }
 }
@@ -61,8 +58,7 @@ if (fs.existsSync(eventsPath)) {
 
     for (const file of eventFiles) {
         try {
-            const filePath = path.join(eventsPath, file);
-            const event = require(filePath);
+            const event = require(path.join(eventsPath, file));
 
             if (!event.name || typeof event.execute !== "function") {
                 console.error(`[EVENT] Invalid event: ${file}`);
@@ -81,45 +77,33 @@ if (fs.existsSync(eventsPath)) {
 
             console.log(`[EVENT] Loaded: ${event.name}`);
         } catch (error) {
-            console.error(`[EVENT] Failed: ${file}`, error.message);
+            console.error(`[EVENT] Failed: ${file}`, error);
         }
     }
 }
 
-console.log("[LOGIN] Checking environment...");
-
-const token = process.env.DISCORD_TOKEN;
-
-if (!token || !token.trim()) {
-    console.error("[LOGIN] DISCORD_TOKEN is missing.");
-    process.exit(1);
-}
-
-console.log("[LOGIN] Token found.");
-
 // Start HWID server
 try {
     const port = Number(process.env.PORT) || 3000;
+    const server = createServer();
 
-    const server = createHwidServer();
+    server.on("error", error => {
+        console.error("[HTTP] Server error:", error);
+    });
 
     server.listen(port, "0.0.0.0", () => {
         console.log(`[HTTP] HWID server running on port ${port}`);
-    });
-
-    server.on("error", error => {
-        console.error("[HTTP] Server error:", error.message);
     });
 } catch (error) {
     console.error("[HTTP] Failed to start HWID server:", error);
 }
 
-// Discord connection diagnostics
+// Discord connection events
 client.once(Events.ClientReady, readyClient => {
     console.log("================================");
-    console.log("[READY] Discord bot is ONLINE!");
-    console.log(`[READY] Logged in as: ${readyClient.user.tag}`);
-    console.log(`[READY] Bot ID: ${readyClient.user.id}`);
+    console.log("[READY] DISCORD BOT ONLINE!");
+    console.log(`[READY] Username: ${readyClient.user.tag}`);
+    console.log(`[READY] ID: ${readyClient.user.id}`);
     console.log("================================");
 });
 
@@ -128,11 +112,13 @@ client.on(Events.ShardConnecting, shardId => {
 });
 
 client.on(Events.ShardReady, shardId => {
-    console.log(`[DISCORD] Shard ${shardId} connected.`);
+    console.log(`[DISCORD] Shard ${shardId} ready.`);
 });
 
 client.on(Events.ShardDisconnect, (event, shardId) => {
-    console.error(`[DISCORD] Shard ${shardId} disconnected:`, event.code);
+    console.error(
+        `[DISCORD] Shard ${shardId} disconnected. Code: ${event.code}`
+    );
 });
 
 client.on(Events.ShardError, (error, shardId) => {
@@ -140,19 +126,22 @@ client.on(Events.ShardError, (error, shardId) => {
 });
 
 client.on(Events.Error, error => {
-    console.error("[DISCORD] Client error:", error.message);
-});
-
-client.on(Events.Warn, warning => {
-    console.warn("[DISCORD] Warning:", warning);
+    console.error("[DISCORD] Client error:", error);
 });
 
 // Login
+const token = process.env.DISCORD_TOKEN;
+
+if (!token || !token.trim()) {
+    console.error("[LOGIN] DISCORD_TOKEN is missing.");
+    process.exit(1);
+}
+
+console.log("[LOGIN] Token found.");
 console.log("[LOGIN] Starting Discord connection...");
 
 client.login(token.trim()).catch(error => {
-    console.error("[LOGIN] Discord login failed:");
-    console.error(error.message);
+    console.error("[LOGIN] Discord login failed:", error.message);
     process.exitCode = 1;
 });
 
