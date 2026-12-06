@@ -1,0 +1,16 @@
+{
+  "name": "discord-scripts-panel",
+  "version": "1.0.0",
+  "description": "Discord bot and Express HWID/key loader server",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "deploy": "node src/deploy-commands.js",
+    "server": "node server/hwid-server.js"
+  },
+  "dependencies": {
+    "discord.js": "^14.16.3",
+    "dotenv": "^16.4.5",
+    "express": "^4.21.1"
+  }
+}
