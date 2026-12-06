@@ -17,19 +17,16 @@ console.log("================================");
 console.log("AYESHA MAIN STARTING");
 console.log("================================");
 
-// ==========================================
-// DISCORD CLIENT
-// ==========================================
-
+// Discord client
 const client = new Client({
   intents: [GatewayIntentBits.Guilds]
 });
 
-client.commands = new Collection();
+// ==========================================
+// COMMAND LOADER
+// ==========================================
 
-// ==========================================
-// LOAD COMMANDS
-// ==========================================
+client.commands = new Collection();
 
 try {
   const commandsPath = path.join(__dirname, "commands");
@@ -41,7 +38,7 @@ try {
     const command = require(path.join(commandsPath, file));
 
     if (!command.data || typeof command.execute !== "function") {
-      console.warn(`[COMMAND] Skipped invalid file: ${file}`);
+      console.warn(`[COMMAND] Invalid file skipped: ${file}`);
       continue;
     }
 
@@ -50,15 +47,14 @@ try {
     console.log(`[COMMAND] Loaded: ${command.data.name}`);
   }
 
-  console.log(`[COMMAND] Total: ${client.commands.size}`);
-
+  console.log(`[COMMAND] Total loaded: ${client.commands.size}`);
 } catch (error) {
-  console.error("[COMMAND ERROR]", error);
+  console.error("[COMMAND LOADER ERROR]", error);
   process.exit(1);
 }
 
 // ==========================================
-// LOAD EVENTS
+// EVENT LOADER
 // ==========================================
 
 try {
@@ -71,7 +67,7 @@ try {
     const event = require(path.join(eventsPath, file));
 
     if (!event.name || typeof event.execute !== "function") {
-      console.warn(`[EVENT] Skipped invalid file: ${file}`);
+      console.warn(`[EVENT] Invalid file skipped: ${file}`);
       continue;
     }
 
@@ -89,21 +85,18 @@ try {
 
     console.log(`[EVENT] Loaded: ${event.name}`);
   }
-
-  console.log(`[EVENT] Total: ${files.length}`);
-
 } catch (error) {
-  console.error("[EVENT ERROR]", error);
+  console.error("[EVENT LOADER ERROR]", error);
   process.exit(1);
 }
 
 // ==========================================
-// BOT READY
+// DISCORD READY
 // ==========================================
 
 client.once(Events.ClientReady, readyClient => {
   console.log("================================");
-  console.log("DISCORD BOT IS ONLINE!");
+  console.log("DISCORD BOT ONLINE!");
   console.log(`Username: ${readyClient.user.tag}`);
   console.log(`Bot ID: ${readyClient.user.id}`);
   console.log(`Servers: ${readyClient.guilds.cache.size}`);
@@ -145,7 +138,7 @@ client.on(Events.Warn, warning => {
 });
 
 // ==========================================
-// HWID HTTP SERVER
+// HWID SERVER
 // ==========================================
 
 try {
@@ -155,91 +148,32 @@ try {
   app.listen(PORT, "0.0.0.0", () => {
     console.log(`[HTTP] HWID server running on port ${PORT}`);
   });
-
 } catch (error) {
   console.error("[HWID SERVER ERROR]", error);
   process.exit(1);
 }
 
 // ==========================================
-// TOKEN VALIDATION
+// DISCORD LOGIN
 // ==========================================
 
 const token = process.env.DISCORD_TOKEN;
 
 if (!token || !token.trim()) {
-  console.error("[LOGIN ERROR] DISCORD_TOKEN is missing!");
+  console.error("[LOGIN ERROR] DISCORD_TOKEN is missing.");
   process.exit(1);
 }
 
-console.log("[LOGIN] Token environment variable found.");
-
-// ==========================================
-// DISCORD API CONNECTION TEST
-// ==========================================
-
-async function testDiscordAPI() {
-  console.log("[API TEST] Checking Discord API...");
-
-  const controller = new AbortController();
-
-  const timeout = setTimeout(() => {
-    controller.abort();
-  }, 12000);
-
-  try {
-    const response = await fetch(
-      "https://discord.com/api/v10/gateway/bot",
-      {
-        method: "GET",
-        headers: {
-          Authorization: `Bot ${token.trim()}`
-        },
-        signal: controller.signal
-      }
-    );
-
-    console.log(`[API TEST] HTTP status: ${response.status}`);
-
-    if (response.ok) {
-      const data = await response.json();
-
-      console.log("[API TEST] Discord API connection successful.");
-      console.log("[API TEST] Gateway URL received:", Boolean(data.url));
-      console.log("[API TEST] Recommended shards:", data.shards);
-
-    } else {
-      const message = await response.text();
-
-      console.error("[API TEST] Discord rejected the request.");
-      console.error("[API TEST] Response:", message.slice(0, 500));
-    }
-
-  } catch (error) {
-    console.error("[API TEST] CONNECTION FAILED:", error.name);
-    console.error("[API TEST] Message:", error.message);
-
-  } finally {
-    clearTimeout(timeout);
-  }
-}
-
-// ==========================================
-// DISCORD LOGIN
-// ==========================================
-
-console.log("[LOGIN] Starting Discord Gateway login...");
+console.log("[LOGIN] Token found.");
+console.log("[LOGIN] Starting Discord connection...");
 
 client.login(token.trim())
   .then(() => {
-    console.log("[LOGIN] Discord login promise resolved.");
+    console.log("[LOGIN] Login promise resolved.");
   })
   .catch(error => {
     console.error("[LOGIN FAILED]", error);
   });
-
-// Run API test separately
-testDiscordAPI();
 
 // ==========================================
 // CONNECTION REPORT
@@ -247,17 +181,17 @@ testDiscordAPI();
 
 setTimeout(() => {
   console.log("================================");
-  console.log("DISCORD CONNECTION REPORT");
+  console.log("CONNECTION REPORT");
   console.log("WebSocket status:", client.ws.status);
   console.log("Bot ready:", client.isReady());
   console.log("================================");
-}, 20000);
 
-setTimeout(() => {
   if (!client.isReady()) {
-    console.error("[WARNING] Bot is not ready after 45 seconds.");
+    console.error(
+      "[WARNING] Discord connection has not completed."
+    );
   }
-}, 45000);
+}, 30000);
 
 // ==========================================
 // PROCESS ERRORS
