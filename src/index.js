@@ -28,8 +28,7 @@ client.commands = new Collection();
 const commandsPath = path.join(__dirname, "commands");
 
 try {
-  const commandFiles = fs
-    .readdirSync(commandsPath)
+  const commandFiles = fs.readdirSync(commandsPath)
     .filter(file => file.endsWith(".js"));
 
   for (const file of commandFiles) {
@@ -54,8 +53,7 @@ try {
 const eventsPath = path.join(__dirname, "events");
 
 try {
-  const eventFiles = fs
-    .readdirSync(eventsPath)
+  const eventFiles = fs.readdirSync(eventsPath)
     .filter(file => file.endsWith(".js"));
 
   for (const file of eventFiles) {
@@ -89,7 +87,7 @@ try {
   process.exit(1);
 }
 
-// Discord ready event
+// Ready confirmation
 client.once(Events.ClientReady, readyClient => {
   console.log("================================");
   console.log("DISCORD BOT IS ONLINE!");
@@ -99,7 +97,7 @@ client.once(Events.ClientReady, readyClient => {
   console.log("================================");
 });
 
-// Gateway connection diagnostics
+// Gateway diagnostics
 client.on("shardConnecting", shardId => {
   console.log(`SHARD ${shardId}: CONNECTING`);
 });
@@ -108,11 +106,11 @@ client.on("shardReady", shardId => {
   console.log(`SHARD ${shardId}: READY`);
 });
 
-client.on("shardDisconnect", (closeEvent, shardId) => {
+client.on("shardDisconnect", (event, shardId) => {
   console.error(
     `SHARD ${shardId}: DISCONNECTED`,
-    `Code: ${closeEvent.code}`,
-    `Reason: ${closeEvent.reason || "No reason provided"}`
+    `Code: ${event.code}`,
+    `Reason: ${event.reason || "No reason provided"}`
   );
 });
 
@@ -124,7 +122,6 @@ client.on("shardError", (error, shardId) => {
   console.error(`SHARD ${shardId} ERROR:`, error);
 });
 
-// General Discord errors
 client.on(Events.Error, error => {
   console.error("DISCORD CLIENT ERROR:", error);
 });
@@ -143,7 +140,7 @@ process.on("uncaughtException", error => {
   process.exit(1);
 });
 
-// Start HWID HTTP server
+// Start HWID server
 try {
   const app = createServer();
   const PORT = process.env.PORT || 3000;
@@ -156,7 +153,7 @@ try {
   process.exit(1);
 }
 
-// Discord login
+// Validate Discord token
 const token = process.env.DISCORD_TOKEN;
 
 if (!token || !token.trim()) {
@@ -167,6 +164,7 @@ if (!token || !token.trim()) {
 console.log("Discord token found.");
 console.log("Attempting Discord Gateway connection...");
 
+// Login
 client.login(token.trim())
   .then(() => {
     console.log("Discord login request accepted.");
@@ -175,3 +173,12 @@ client.login(token.trim())
     console.error("DISCORD LOGIN FAILED:", error);
     process.exit(1);
   });
+
+// Connection status after 20 seconds
+setTimeout(() => {
+  console.log("================================");
+  console.log("DISCORD CONNECTION STATUS");
+  console.log("WebSocket status:", client.ws.status);
+  console.log("Bot ready:", client.isReady());
+  console.log("================================");
+}, 20000);
