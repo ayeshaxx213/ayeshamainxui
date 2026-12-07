@@ -3,7 +3,6 @@ require("dotenv").config();
 
 const fs = require("fs");
 const path = require("path");
-
 const {
     Client,
     Collection,
@@ -23,15 +22,10 @@ const client = new Client({
 
 client.commands = new Collection();
 
-// COMMAND LOADER
+// LOAD COMMANDS
 const commandsPath = path.join(__dirname, "commands");
 
-if (!fs.existsSync(commandsPath)) {
-    console.error("[COMMAND] Commands folder missing.");
-    process.exit(1);
-}
-
-for (const file of fs.readdirSync(commandsPath).filter(f => f.endsWith(".js"))) {
+for (const file of fs.readdirSync(commandsPath).filter(file => file.endsWith(".js"))) {
     try {
         const command = require(path.join(commandsPath, file));
 
@@ -49,15 +43,10 @@ for (const file of fs.readdirSync(commandsPath).filter(f => f.endsWith(".js"))) 
 
 console.log(`[COMMAND] Total: ${client.commands.size}`);
 
-// EVENT LOADER
+// LOAD EVENTS
 const eventsPath = path.join(__dirname, "events");
 
-if (!fs.existsSync(eventsPath)) {
-    console.error("[EVENT] Events folder missing.");
-    process.exit(1);
-}
-
-for (const file of fs.readdirSync(eventsPath).filter(f => f.endsWith(".js"))) {
+for (const file of fs.readdirSync(eventsPath).filter(file => file.endsWith(".js"))) {
     try {
         const event = require(path.join(eventsPath, file));
 
@@ -80,7 +69,9 @@ for (const file of fs.readdirSync(eventsPath).filter(f => f.endsWith(".js"))) {
     }
 }
 
-// HWID HTTP SERVER
+console.log(`[EVENT] Total: ${client.eventNames().length}`);
+
+// START HWID SERVER
 const port = Number(process.env.PORT) || 3000;
 
 try {
@@ -94,33 +85,35 @@ try {
         console.log(`[HTTP] HWID server running on port ${port}`);
     });
 } catch (error) {
-    console.error("[HTTP] Startup failed:", error);
+    console.error("[HTTP] Failed to start:", error);
     process.exit(1);
 }
 
-// DISCORD EVENTS
+// DISCORD READY
 client.once(Events.ClientReady, readyClient => {
     console.log("================================");
-    console.log("[READY] AYESHA MAIN ONLINE!");
-    console.log(`[READY] Username: ${readyClient.user.tag}`);
-    console.log(`[READY] User ID: ${readyClient.user.id}`);
+    console.log("[READY] AYESHA MAIN IS ONLINE!");
+    console.log(`[READY] Bot: ${readyClient.user.tag}`);
+    console.log(`[READY] ID: ${readyClient.user.id}`);
+    console.log(`[READY] Guilds: ${readyClient.guilds.cache.size}`);
     console.log("================================");
 });
 
-client.on(Events.ShardConnecting, shardId => {
-    console.log(`[DISCORD] Shard ${shardId} connecting.`);
+// CONNECTION DIAGNOSTICS
+client.on(Events.ShardConnecting, id => {
+    console.log(`[DISCORD] Shard ${id} connecting...`);
 });
 
-client.on(Events.ShardReady, shardId => {
-    console.log(`[DISCORD] Shard ${shardId} connected.`);
+client.on(Events.ShardReady, id => {
+    console.log(`[DISCORD] Shard ${id} ready.`);
 });
 
-client.on(Events.ShardDisconnect, (event, shardId) => {
-    console.error(`[DISCORD] Shard ${shardId} disconnected. Code: ${event.code}`);
+client.on(Events.ShardDisconnect, (event, id) => {
+    console.error(`[DISCORD] Shard ${id} disconnected. Code: ${event.code}`);
 });
 
-client.on(Events.ShardError, (error, shardId) => {
-    console.error(`[DISCORD] Shard ${shardId} error:`, error.message);
+client.on(Events.ShardError, (error, id) => {
+    console.error(`[DISCORD] Shard ${id} error: ${error.message}`);
 });
 
 client.on(Events.Error, error => {
@@ -131,7 +124,7 @@ client.on(Events.Warn, warning => {
     console.warn("[DISCORD] Warning:", warning);
 });
 
-// LOGIN
+// DISCORD LOGIN
 const token = process.env.DISCORD_TOKEN;
 
 if (!token || !token.trim()) {
@@ -140,28 +133,21 @@ if (!token || !token.trim()) {
 }
 
 console.log("[LOGIN] Token found.");
-console.log("[LOGIN] Connecting to Discord Gateway...");
+console.log("[LOGIN] Connecting to Discord...");
 
-let loginSettled = false;
+client.login(token.trim()).then(() => {
+    console.log("[LOGIN] Login promise resolved.");
+}).catch(error => {
+    console.error("[LOGIN] Login failed:", error.message);
+});
 
-client.login(token.trim())
-    .then(() => {
-        loginSettled = true;
-        console.log("[LOGIN] Discord login promise resolved.");
-    })
-    .catch(error => {
-        loginSettled = true;
-        console.error("[LOGIN] Discord login failed:", error.message);
-    });
-
-// CONNECTION WATCHDOG
+// STARTUP WATCHDOG
 setTimeout(() => {
     if (!client.isReady()) {
         console.error("================================");
-        console.error("[TIMEOUT] Discord is not ready.");
-        console.error(`[TIMEOUT] Login promise settled: ${loginSettled}`);
+        console.error("[TIMEOUT] Discord bot did not become ready.");
         console.error(`[TIMEOUT] WebSocket status: ${client.ws.status}`);
-        console.error("[TIMEOUT] Check Discord connectivity and Render logs.");
+        console.error("[TIMEOUT] Check Discord API connectivity.");
         console.error("================================");
     }
 }, 60000);
